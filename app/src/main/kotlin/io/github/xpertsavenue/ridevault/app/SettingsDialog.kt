@@ -38,7 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 private val swatches = listOf(
-    0xFF2E7D32, 0xFF00796B, 0xFF0277BD, 0xFF3949AB, 0xFF6A1B9A,
+    0xFF016E53, 0xFF00796B, 0xFF0277BD, 0xFF3949AB, 0xFF6A1B9A,
     0xFFC2185B, 0xFFD32F2F, 0xFFE64A19, 0xFFF9A825, 0xFF455A64,
 ).map { it.toInt() }
 

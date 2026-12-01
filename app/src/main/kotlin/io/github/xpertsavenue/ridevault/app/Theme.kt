@@ -24,6 +24,9 @@ fun RideVaultTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val colorScheme = if (settings.useSystemColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else if (settings.seedColor == XaSeedColor) {
+        // Standard: festes Xprts-Ave-Schema aus dem Design System
+        if (dark) XaDarkColors else XaLightColors
     } else {
         rememberDynamicColorScheme(seedColor = Color(settings.seedColor), isDark = dark, isAmoled = false)
     }
@@ -37,6 +40,6 @@ fun RideVaultTheme(settings: AppSettings, content: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(LocalAccents provides accentPalette(colorScheme, dark)) {
-        MaterialTheme(colorScheme = colorScheme, content = content)
+        MaterialTheme(colorScheme = colorScheme, shapes = XaShapes, content = content)
     }
 }
