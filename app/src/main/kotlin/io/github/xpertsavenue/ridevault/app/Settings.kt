@@ -14,9 +14,9 @@ enum class MapStyle { STANDARD, CYCLING, TERRAIN, SATELLITE }
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** true: Akzentfarbe des Systems (Material You, z. B. Pixel-Hintergrund). */
-    val useSystemColor: Boolean = true,
+    val useSystemColor: Boolean = false,
     /** Eigene Akzentfarbe (ARGB), wenn [useSystemColor] false ist. */
-    val seedColor: Int = 0xFF2E7D32.toInt(),
+    val seedColor: Int = XaSeedColor,
     val mapStyle: MapStyle = MapStyle.STANDARD,
     /** Strecke in der Karte nach Geschwindigkeit grün→rot einfärben. */
     val speedColors: Boolean = true,

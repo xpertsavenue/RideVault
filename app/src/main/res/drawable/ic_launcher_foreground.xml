@@ -1,12 +1,16 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Fahrradcomputer: weißer Körper mit ausgeschnittenem Display und Taste (even-odd, der Grund scheint durch) -->
-    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
-        android:pathData="M42,24 h24 a8,8 0 0 1 8,8 v44 a8,8 0 0 1 -8,8 h-24 a8,8 0 0 1 -8,-8 v-44 a8,8 0 0 1 8,-8 z
-                          M44,30 h20 a4,4 0 0 1 4,4 v28 a4,4 0 0 1 -4,4 h-20 a4,4 0 0 1 -4,-4 v-28 a4,4 0 0 1 4,-4 z
-                          M54,75 m-3,0 a3,3 0 1 1 6,0 a3,3 0 1 1 -6,0" />
-    <!-- Route im Display -->
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M45,60 C47,52 52,58 55,50 S60,43 63,37" />
-    <path android:fillColor="#FFFFFF" android:pathData="M63,37 m-3,0 a3,3 0 1 1 6,0 a3,3 0 1 1 -6,0" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:strokeLineJoin="round"
+        android:pathData="M36,29 H72 Q78,29 78,35 V51 C78,64 68,74 55,80 Q54,80.5 53,80 C40,74 30,64 30,51 V35 Q30,29 36,29 Z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M45,42 H52 C58,42 62,44.5 62,48 C62,51.5 58.5,53 54,54 C49,55 46,56.5 46,60 C46,63.5 50,65 55,65 H63" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M42,42 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z M60,65 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z" />
 </vector>
