@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "RideVault"
-include(":app", ":core:model", ":core:device-api", ":core:ble", ":export", ":fit", ":data", ":driver:bikevee", ":driver:igpsport")
+include(":driver:ftms", ":app", ":core:model", ":core:device-api", ":core:ble", ":export", ":fit", ":data", ":driver:bikevee", ":driver:igpsport")

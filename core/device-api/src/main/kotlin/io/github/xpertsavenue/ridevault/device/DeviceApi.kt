@@ -243,6 +243,30 @@ interface LiveSession {
     suspend fun readHealth(): DeviceHealth
 }
 
+/**
+ * Messwerte eines Rudergeräts (Bluetooth-Standard FTMS, "Rower Data"). Fehlende Werte meldet das Gerät nicht.
+ * Pace ist die Zeit für 500 m in Sekunden.
+ */
+data class RowerData(
+    val strokeRate: Double? = null,
+    val strokeCount: Int? = null,
+    val avgStrokeRate: Double? = null,
+    val distanceM: Int? = null,
+    val paceSec: Int? = null,
+    val avgPaceSec: Int? = null,
+    val power: Int? = null,
+    val avgPower: Int? = null,
+    val resistance: Int? = null,
+    val energyKcal: Int? = null,
+    val heartRate: Int? = null,
+    val elapsedSec: Int? = null,
+)
+
+/** Geräte, die laufend Rudermesswerte senden. Der Strom endet, wenn die Verbindung abbricht. */
+interface RowingSession {
+    fun rowerData(): Flow<RowerData>
+}
+
 interface BikeComputerSession {
     val capabilities: Set<Capability>
     suspend fun deviceInfo(): DeviceInfo

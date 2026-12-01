@@ -35,6 +35,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -103,6 +106,8 @@ private fun AppRoot(store: SettingsStore, connectVm: ConnectViewModel = viewMode
     var showRoutes by remember { mutableStateOf(false) }
     var showLive by remember { mutableStateOf(false) }
     var liveCustomize by remember { mutableStateOf(false) }
+    // Rudern: Hülle ausblenden, damit nichts ablenkt
+    var rowerFocus by remember { mutableStateOf(false) }
     var routesHelp by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val routeFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) connectVm.sendRoute(uri) }
     var showEdit by remember { mutableStateOf(false) }
@@ -241,7 +246,20 @@ private fun AppRoot(store: SettingsStore, connectVm: ConnectViewModel = viewMode
     }
 
     // Schlüssel der aktuellen Leiste bzw. Seite; Wechsel werden animiert
+    val focusMode = rowerFocus && showLive && connectState.rowerSupported
+    // Statusleiste von Android ausblenden (Wischen vom Rand holt sie vorübergehend zurück); beim Verlassen kommt sie wieder
+    val rootView = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(focusMode) {
+        val window = (rootView.context as? android.app.Activity)?.window
+        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, rootView) }
+        if (focusMode) {
+            controller?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        }
+        onDispose { controller?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars()) }
+    }
     val barKey = when {
+        focusMode -> 9
         openId != null -> 0
         showSettings -> 1
         showLive -> 8
@@ -303,13 +321,28 @@ private fun AppRoot(store: SettingsStore, connectVm: ConnectViewModel = viewMode
             androidx.compose.animation.AnimatedContent(
                 targetState = barKey,
                 transitionSpec = {
-                    (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) +
-                        androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(220)) { -it / 3 }) togetherWith
-                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120))
+                    val slow = targetState == 9 || initialState == 9
+                    if (slow) {
+                        // Ruder-Fokus: Titelleiste gleitet langsam weg bzw. zurück
+                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(900)) togetherWith
+                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(900)))
+                            .using(androidx.compose.animation.SizeTransform(clip = true) { _, _ -> androidx.compose.animation.core.tween(900) })
+                    } else {
+                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) +
+                            androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(220)) { -it / 3 }) togetherWith
+                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120))
+                    }
                 },
                 label = "topBar",
             ) { key ->
-            if (key == 0) {
+            if (key == 9) {
+                // Statt der Titelleiste bleibt nur so viel Platz, wie Kamera-Aussparung (und ggf. kurz eingeblendete Statusleiste) brauchen
+                androidx.compose.foundation.layout.Spacer(
+                    Modifier.fillMaxWidth().windowInsetsPadding(
+                        androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Top),
+                    ),
+                )
+            } else if (key == 0) {
                 // Über der Karte: weiße Symbole auf der abgedunkelten Karte; danach normale Farben auf deckender Leiste
                 val barContent = if (barSolid) barOnSurface else androidx.compose.ui.graphics.Color.White
                 TopAppBar(
@@ -362,8 +395,10 @@ private fun AppRoot(store: SettingsStore, connectVm: ConnectViewModel = viewMode
                         }
                     },
                     actions = {
-                        IconButton(onClick = { liveCustomize = !liveCustomize }) {
-                            Icon(painterResource(if (liveCustomize) R.drawable.ic_check_circle else R.drawable.ic_edit), stringResource(R.string.live_customize))
+                        if (!connectState.rowerSupported) {
+                            IconButton(onClick = { liveCustomize = !liveCustomize }) {
+                                Icon(painterResource(if (liveCustomize) R.drawable.ic_check_circle else R.drawable.ic_edit), stringResource(R.string.live_customize))
+                            }
                         }
                     },
                 )
@@ -477,9 +512,10 @@ private fun AppRoot(store: SettingsStore, connectVm: ConnectViewModel = viewMode
         },
         bottomBar = {
             androidx.compose.animation.AnimatedVisibility(
-                visible = openId == null && !showDeviceSettings && !showSettings,
-                enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(220)) { it } + androidx.compose.animation.fadeIn(),
-                exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(180)) { it } + androidx.compose.animation.fadeOut(),
+                // Beim Rudern (Fokus) verschwindet auch die untere Leiste, langsam wie die Titelleiste
+                visible = openId == null && !showDeviceSettings && !showSettings && !focusMode,
+                enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(700)) { it } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(700)),
+                exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(700)) { it } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(700)),
             ) {
                 NavigationBar {
                     NavigationBarItem(
@@ -553,7 +589,11 @@ private fun AppRoot(store: SettingsStore, connectVm: ConnectViewModel = viewMode
                         if (kotlin.math.abs(h - titleHeight) > 1f) titleHeight = h
                     },
                 )
-                8 -> LiveScreen(connectState.liveUi, liveCustomize, connectVm::setLiveFields)
+                8 -> if (connectState.rowerSupported) {
+                    RowerScreen(connectState.rowerUi, connectVm::saveRowing, connectVm::discardRowing, connectVm::setRowerGoal, onFocus = { rowerFocus = it })
+                } else {
+                    LiveScreen(connectState.liveUi, liveCustomize, connectVm::setLiveFields)
+                }
                 7 -> {
                     // Strecken: beim Öffnen die Liste vom Gerät lesen
                     LaunchedEffect(connectState.connectedName) { connectVm.loadRoutes() }
@@ -899,8 +939,11 @@ private fun ConnectedCard(
                 if (p != null) LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
                 else LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) // Fahrtenliste wird gelesen: Dauer unbekannt
             }
-            Button(onClick = onSyncRides, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.device_import_rides))
+            // Ein Rudergerät hat nichts abzurufen: sein Training wird im Live-Bildschirm gespeichert
+            if (Capability.SYNC_RIDES in state.capabilities) {
+                Button(onClick = onSyncRides, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.device_import_rides))
+                }
             }
             onOpenRoutes?.let {
                 OutlinedButton(onClick = it, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {

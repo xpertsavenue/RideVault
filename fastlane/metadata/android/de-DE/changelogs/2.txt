@@ -1,1 +1,3 @@
 Neues RideVault-App-Icon mit GPS-Route im Schild. Helles und dunkles Xprts-Ave-Design mit abgestimmten Farben und Formen.
+Das kleinere Wappen hat in runden Launcher-Icons mehr Abstand zum Rand.
+Bluetooth-Unterstützung für das FTMS-Rudergerät RW-3863 mit Live-Werten, virtuellen Etappenzielen und lokaler Trainingsaufzeichnung.

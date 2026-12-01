@@ -26,7 +26,11 @@ import io.github.xpertsavenue.ridevault.device.DeviceRef
 import io.github.xpertsavenue.ridevault.device.DeviceSetting
 import io.github.xpertsavenue.ridevault.device.ScanInfo
 import io.github.xpertsavenue.ridevault.device.SyncEvent
+import io.github.xpertsavenue.ridevault.device.RowingSession
 import io.github.xpertsavenue.ridevault.driver.bikevee.BikeveeDriver
+import io.github.xpertsavenue.ridevault.driver.ftms.RowerDriver
+import io.github.xpertsavenue.ridevault.driver.ftms.RowingWorkout
+import io.github.xpertsavenue.ridevault.driver.ftms.RowingGoals
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,11 +93,14 @@ data class ConnectUiState(
     val liveUi: LiveUiState = LiveUiState(),
     /** Akku, Speicher, Fahr- und Navigationsstatus (null, solange nicht gelesen). */
     val health: DeviceHealth? = null,
+    /** Das Gerät ist ein Rudergerät: der Live-Bildschirm zeigt Rudermesswerte und kann das Training speichern. */
+    val rowerSupported: Boolean = false,
+    val rowerUi: RowerUiState = RowerUiState(),
 )
 
 class ConnectViewModel(app: Application) : AndroidViewModel(app) {
     /** Alle bekannten Treiber; beim Suchen entscheidet der erste, der den Gerätenamen erkennt. */
-    private val drivers: List<BikeComputerDriver> = listOf(BikeveeDriver(), IgpsportDriver())
+    private val drivers: List<BikeComputerDriver> = listOf(BikeveeDriver(), IgpsportDriver(), RowerDriver())
     private val scanner = BleScanner(app)
     private val repo = (app as RideVaultApp).rides
     private val appSettings = (app as RideVaultApp).settings
@@ -165,7 +172,8 @@ class ConnectViewModel(app: Application) : AndroidViewModel(app) {
                         configItems = (s as? ConfigurableSession)?.configItems.orEmpty(), config = null,
                         pagesSupported = s is PageConfigurableSession, pageUi = PageUiState(),
                         routesSupported = s is RouteConfigurableSession, routeUi = RouteUiState(),
-                        liveSupported = s is LiveSession, liveUi = LiveUiState(fields = loadLiveFields()), health = null,
+                        liveSupported = s is LiveSession || s is RowingSession, liveUi = LiveUiState(fields = loadLiveFields()), health = null,
+                        rowerSupported = s is RowingSession, rowerUi = freshRowerUi(),
                     )
                 }
                 loadHealth()
@@ -403,6 +411,7 @@ class ConnectViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Fragt das Gerät sekündlich ab, solange der Live-Bildschirm offen ist. */
     fun startLive() {
+        (session as? RowingSession)?.let { startRower(it); return }
         val s = session as? LiveSession ?: return
         if (liveJob?.isActive == true) return
         _state.update { it.copy(liveUi = it.liveUi.copy(failed = false, data = null)) }
@@ -428,6 +437,91 @@ class ConnectViewModel(app: Application) : AndroidViewModel(app) {
     fun stopLive() {
         liveJob?.cancel()
         liveJob = null
+    }
+
+    // ---- Rudergerät -------------------------------------------------------------------------------------------------------
+
+    /** Das laufende Training; bleibt erhalten, wenn man den Live-Bildschirm verlässt, bis man es speichert oder verwirft. */
+    private var workout: RowingWorkout? = null
+
+    /** Zuletzt vom Gerät gemeldeter Stand; ein neues Training rechnet ab den Zählern, die das Gerät beim Speichern hatte. */
+    private var lastRower: io.github.xpertsavenue.ridevault.device.RowerData? = null
+    private var rowerBase: io.github.xpertsavenue.ridevault.device.RowerData? = null
+
+    private val rowerPrefs = app.getSharedPreferences("rower", android.content.Context.MODE_PRIVATE)
+    private val goalId: String get() = RowingGoals.byId(rowerPrefs.getString("goal", null)).id
+    /** Bisher gespeicherte Kilometer auf dem Ziel. */
+    private val goalKm: Double get() = rowerPrefs.getFloat("progress_km", 0f).toDouble()
+
+    private fun freshRowerUi() = RowerUiState(goalId = goalId, goalSavedKm = goalKm)
+
+    /** Wählt ein neues Ziel; der Fortschritt beginnt wieder bei null. Nur ohne ungespeichertes Training. */
+    fun setRowerGoal(id: String) {
+        if (workout?.worthSaving == true) return
+        rowerPrefs.edit().putString("goal", RowingGoals.byId(id).id).putFloat("progress_km", 0f).apply()
+        discardRowing()
+    }
+
+    private fun startRower(s: RowingSession) {
+        if (liveJob?.isActive == true) return
+        liveJob = viewModelScope.launch {
+            // Das Training läuft auf der Linie des gewählten Ziels, ab dem bisherigen Fortschritt
+            val w = workout ?: RowingWorkout("$ROWER_KEY${address ?: ""}", RowingGoals.byId(goalId), goalKm, base = rowerBase).also { workout = it }
+            _state.update { it.copy(rowerUi = freshRowerUi().copy(waiting = true)) }
+            s.rowerData()
+                .catch { _state.update { st -> st.copy(rowerUi = st.rowerUi.copy(failed = true)) } }
+                .collect { d ->
+                    lastRower = d
+                    // Ein bereits gespeichertes oder verworfenes Training bekommt keine Werte mehr
+                    if (workout !== w) return@collect
+                    w.add(d, android.os.SystemClock.elapsedRealtime())
+                    _state.update {
+                        it.copy(rowerUi = freshRowerUi().copy(data = d, waiting = false, distanceM = w.distanceM, elapsedSec = w.elapsedSec, canSave = w.worthSaving, energyKcal = w.energyKcal))
+                    }
+                }
+        }
+    }
+
+    /** Speichert das Training als Fahrt (Spur über die Dummy-Strecke) und beginnt ein neues. */
+    fun saveRowing() {
+        // Sofort aus dem Zustand nehmen: ein zweiter Tipp auf "Speichern" findet dann kein Training mehr
+        val w = workout ?: return
+        workout = null
+        rowerBase = lastRower
+        _state.update { it.copy(rowerUi = it.rowerUi.copy(canSave = false)) }
+        viewModelScope.launch {
+            val ride = w.toRide()
+            val msg = if (ride == null) {
+                UiMsg(R.string.rower_nothing)
+            } else try {
+                val id = repo.save(ride, _state.value.connectedName)
+                rowerPrefs.edit().putFloat("progress_km", (goalKm + (ride.summary.distanceKm ?: 0.0)).toFloat()).apply()
+                repo.updateRideInfo(id, getApplication<Application>().getString(R.string.rower_ride_name), emptyList())
+                UiMsg(R.string.rower_saved)
+            } catch (e: Exception) {
+                workout = w
+                rowerBase = null // Speichern gescheitert: Training behalten, damit man es noch einmal versuchen kann
+                UiMsg(R.string.msg_error, listOf(e.message ?: ""))
+            }
+            _state.update { it.copy(rowerUi = freshRowerUi(), message = msg) }
+            restartRowerIfWatching()
+        }
+    }
+
+    fun discardRowing() {
+        workout = null
+        rowerBase = lastRower
+        _state.update { it.copy(rowerUi = freshRowerUi()) }
+        restartRowerIfWatching()
+    }
+
+    /** Nach Speichern/Verwerfen sammelt der noch offene Live-Bildschirm in einem frischen Training weiter. */
+    private fun restartRowerIfWatching() {
+        if (liveJob?.isActive == true) {
+            liveJob?.cancel()
+            liveJob = null
+            (session as? RowingSession)?.let { startRower(it) }
+        }
     }
 
     fun renameRoute(route: DeviceRoute, newName: String) {
@@ -555,11 +649,14 @@ class ConnectViewModel(app: Application) : AndroidViewModel(app) {
 
     fun disconnect() {
         stopLive()
+        workout = null
+        lastRower = null
+        rowerBase = null
         connection?.close()
         connection = null
         session = null
         address = null
-        _state.update { it.copy(connectedName = null, info = null, deviceValues = DeviceValues(), capabilities = emptySet(), configItems = emptyList(), config = null, pagesSupported = false, pageUi = PageUiState(), routesSupported = false, routeUi = RouteUiState(), liveSupported = false, liveUi = LiveUiState(), health = null) }
+        _state.update { it.copy(connectedName = null, info = null, deviceValues = DeviceValues(), capabilities = emptySet(), configItems = emptyList(), config = null, pagesSupported = false, pageUi = PageUiState(), routesSupported = false, routeUi = RouteUiState(), liveSupported = false, liveUi = LiveUiState(), health = null, rowerSupported = false, rowerUi = RowerUiState()) }
     }
 
     override fun onCleared() {
@@ -568,5 +665,6 @@ class ConnectViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val SCAN_MS = 12_000L
+        const val ROWER_KEY = "ftms:"
     }
 }

@@ -1,1 +1,3 @@
 New RideVault app icon with a GPS route inside a shield. Light and dark Xprts Ave themes with coordinated colors and shapes.
+A smaller shield leaves more room around the edges of circular launcher icons.
+Bluetooth support for the RW-3863 FTMS rowing machine, with live metrics, virtual route goals, and local workout recording.

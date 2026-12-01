@@ -264,8 +264,9 @@ class BleGattConnection private constructor(private val profile: GattProfile) : 
                 return
             }
             val notify = service.characteristics.firstOrNull { it.uuid.matches(profile.notifyContains) }
-            val write = service.characteristics.firstOrNull { it.uuid.matches(profile.writeContains) }
-            if (notify == null || write == null) {
+            // Leere writeContains: reines Messgerät ohne Schreibkanal (z. B. Rudergerät)
+            val write = if (profile.writeContains.isEmpty()) null else service.characteristics.firstOrNull { it.uuid.matches(profile.writeContains) }
+            if (notify == null || (write == null && profile.writeContains.isNotEmpty())) {
                 ready.completeExceptionally(BleException("Characteristics not found (notify=$notify, write=$write)"))
                 return
             }

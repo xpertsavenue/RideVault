@@ -63,6 +63,7 @@ dependencies {
     implementation(libs.material.kolor)
     implementation(project(":driver:bikevee"))
     implementation(project(":driver:igpsport"))
+    implementation(project(":driver:ftms"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.ui)
