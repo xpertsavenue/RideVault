@@ -11,11 +11,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.xpertsavenue.ridevault"
+        applicationId = "de.xpertsave.ridevault"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
     // Release-Signatur nur lokal (für Play-Store-Upload oder eigene APKs): Datei keystore.properties mit storeFile, storePassword,
     // keyAlias, keyPassword neben settings.gradle.kts anlegen. Sie gehört nicht ins Repository. F-Droid signiert selbst.

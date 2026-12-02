@@ -1,0 +1,1 @@
+New application ID de.xpertsave.ridevault. The app installs as a separate app and does not inherit data from the previous version, so export your rides first.

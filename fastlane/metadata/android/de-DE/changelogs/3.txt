@@ -1,0 +1,1 @@
+Neue Application ID de.xpertsave.ridevault. Die App wird als eigenständige App installiert; Daten der Vorversion werden nicht übernommen, bitte vorher Fahrten exportieren.

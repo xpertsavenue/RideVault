@@ -1,7 +1,7 @@
 # RideVault
 
 Android-App (Kotlin, Jetpack Compose), die Fahrten von Fahrradcomputern per Bluetooth importiert und lokal verwaltet.
-Keine Cloud, kein Konto, kein Tracking. Version 1.1.
+Keine Cloud, kein Konto, kein Tracking. Version 1.2.
 
 *English: RideVault imports rides from bike computers (BIKEVEE/BKV, iGPSPORT) over Bluetooth and keeps them on your phone. No cloud, no account, no tracking.*
 
